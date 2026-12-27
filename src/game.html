@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Beat the Lap</title>
-<meta name="description" content="Race a self-taught AI and the real 2025 pole lap at Suzuka, Monza, Spa, Silverstone or Interlagos. A 3D racing game that runs in your browser.">
+<meta name="description" content="Teach a driver Suzuka, Monza, Spa, Silverstone, Interlagos or a track you draw, watch it learn from nothing, then race it against you and the real 2025 pole lap.">
 <meta name="theme-color" content="#0a0e14">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;1,600;1,700&family=Rubik:wght@400;500;600;700&display=swap">
@@ -40,10 +40,11 @@
 <div class="pads" id="pads" hidden><div class="stick" id="stick"><i></i></div><button data-pad="brake">Brake</button><button data-pad="boost">Boost</button></div>
 <section class="card" id="card" hidden role="dialog" aria-labelledby="cardTitle"><h2 id="cardTitle"></h2><div id="cardBody"></div><div class="row" id="cardRow"></div></section>
 <section class="sheet" id="sheet" hidden></section>
+<section class="lab" id="lab" hidden></section>
 <p class="boot" id="boot"><b>Beat the Lap</b><span id="bootText">Laying the road…</span></p>
 <script>addEventListener('error', e => { const boot = document.getElementById('boot'); if (e.target.tagName === 'LINK' || boot.classList.contains('gone')) return; document.getElementById('bootText').textContent = window.THREE ? 'This browser couldn’t start the 3D view. Try a recent Chrome, Safari, Edge or Firefox with graphics acceleration on.' : 'Part of the game didn’t load. Check your connection, then reload the page.'; }, true);</script>
 <script id="circuit-data" type="application/json">/*CIRCUITS*/</script>
-<script id="brain-data" type="application/json">/*BRAINS*/</script>
+<script id="learner" type="text/plain">/*LEARNER*/</script>
 <script id="race-data" type="application/json">/*RACES*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>

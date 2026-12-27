@@ -8,6 +8,17 @@ Max Verstappen's 2025 Suzuka pole, 1:26.983, was the fastest lap of the circuit 
 2026 pole was slower. An agent that knows nothing starts at the same circuit, in a car with the same
 performance, and tries to beat it. You watch it learn, compare its telemetry with his, and race both.
 
+## No trained driver comes with the game
+
+The first version shipped drivers trained for hours on a Mac. They were quick, but a visitor had only our word that anything had
+learned. Now every driver starts from random numbers on the visitor's own computer, on any circuit or on a track they draw, and
+everything that happens is shown: tries, crashes, points, test laps, time spent. `src/live.js` learns, `src/fast.js` makes it quick enough
+to watch, `src/lab.js` shows it.
+
+The price is speed. After a minute a driver laps cleanly but is around ten seconds off pole, and the page says so. The long trainer
+(`tools/train.c`, `tools/school.sh`) stays as a check on the cars: its best laps came out within 0.13 s of pole on all five circuits, so the
+cars can do the real times and no more.
+
 ## The rules, fixed before training (do not loosen them to get a win)
 
 1. **Same car.** Grip, downforce, drag, DRS and power are fitted to the real speeds of the pole lap. Then grip
@@ -39,13 +50,16 @@ performance, and tries to beat it. You watch it learn, compare its telemetry wit
   The player's car is a full four-wheel model with the same limits.
 - Qualifying is run on a perfectly steady day. Races are not: tyres, fuel, battery, engine heat, brakes, wind, dirty
   air, rain, damage and imperfect eyesight apply to every car, trained drivers included (`src/life.js`, `src/race.js`).
+- Drivers practise mostly in the dry. With about three minutes of practice they race cleanly in the dry (Spa: three cars, three laps, two
+  trips off the road, against 19 after 50 seconds), but heavy rain still sends them off often. The race menu says so.
 - Circuits, laps, results and stops are real. Rates of tyre wear, heating, damage and rain grip are estimates.
 - It is a fair fight inside this model, not proof that software would beat a driver in a real car.
 
 ## What is in the game
 
-Beat the lap, race the AI, win one corner, watch it drive, watch it learn, AI against F1 (its laps among three years
-of real qualifying), and the pit wall (eleven real Grands Prix replayed and forecast lap by lap) on five circuits.
+Teach a driver, race it, watch its younger selves race each other, beat the real pole lap, win one corner, three years of real qualifying
+with your drivers placed in it, and the pit wall (eleven real Grands Prix replayed and forecast lap by lap), on five circuits. All
+but the last two also work on a track you draw.
 
 ## The pit wall
 

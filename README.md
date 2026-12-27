@@ -1,80 +1,82 @@
 # Beat the Lap
 
-An AI taught itself to drive five real Formula 1 circuits. Race it, and the real 2025 pole lap, in your browser.
+Pick a real Formula 1 circuit, or draw your own. Put a driver on it that knows nothing, watch it teach itself to drive with reinforcement
+learning, then race it. It all happens live, in your browser.
 
-![A yellow single-seater on the kerb at Suzuka, under the words Beat 1:26.983](docs/img/suzuka.jpg)
+![A yellow single-seater coming out of a corner at Suzuka at golden hour, under the words Beat 1:26.983](docs/img/suzuka.jpg)
 
 Download the repository and open `index.html`. It needs an internet connection the first time, for three.js and the fonts.
 
-## What's in it
+## What happens
 
-- **Beat the lap:** one flying lap against the AI and the real pole lap.
-- **Race the AI:** up to five self-taught rivals, with tyre wear, fuel, battery, engine heat, wind, rain, damage and pit stops. They get the same car and the same trouble as you.
-- **Win one corner:** pick a corner and fight for it.
-- **Watch it learn:** the same driver at four ages, from its first crash to a clean lap.
-- **AI against F1:** where its lap would have qualified in 2023, 2024 and 2025.
-- **Pit wall:** eleven real races replayed lap by lap, with the result predicted before it happens, then checked.
+1. **Pick a track.** Suzuka, Monza, Spa-Francorchamps, Silverstone or Interlagos, with the real 2025 qualifying times. Or draw one.
+2. **Teach a driver.** Its brain starts as 3,986 random numbers. 128 copies practise at once, crash, collect points and improve. You see every
+   try, crash, test lap and lap time as it happens.
+3. **See where it stands.** Its best lap goes into the real qualifying order. To count as qualified it has to be within 107% of pole, like the real rule.
+4. **Race it, or watch every age of it race itself.** Races have tyre wear, fuel, battery, engine heat, wind, rain, damage and pit stops, and
+   your driver gets the same car and the same trouble as you.
 
-![The menu: eight ways to play, five circuits, and settings for light, weather, tyres, laps and help](docs/img/menu.jpg)
+![A driver learning Suzuka: practice cars and crashes on the map, the four steps of a training round, and the real 2025 qualifying times beside it](docs/img/training.jpg)
 
-Suzuka, Monza, Spa-Francorchamps, Silverstone and Interlagos, in daylight, golden hour, dusk or night. Keyboard, gamepad or touch.
+No trained driver comes with the game. Every one you meet learned on your computer, and it's kept in your browser so you can carry on later.
 
-## Does it beat the real drivers?
+![On the grid at Monza, at night in heavy rain: the view from the cockpit under five red lights](docs/img/rain.jpg)
 
-It's too close to call.
-
-| Circuit | AI | 2025 pole | Gap |
-|---|---|---|---|
-| Suzuka | 1:26.973 | 1:26.983 (Verstappen) | −0.010 s |
-| Monza | 1:18.830 | 1:18.792 (Verstappen) | +0.038 s |
-| Spa-Francorchamps | 1:40.465 | 1:40.562 (Norris) | −0.097 s |
-| Silverstone | 1:24.862 | 1:24.892 (Verstappen) | −0.030 s |
-| Interlagos | 1:09.637 | 1:09.511 (Norris) | +0.126 s |
-
-The AI's car is fitted to the real speeds of the pole lap, then held to the best three sectors anyone set that day.
-That can only be measured to about 0.2 s a lap, so a smaller gap than that doesn't count as a win, or as a loss.
-[How the comparison is kept fair](docs/design-f1.md).
+There is more on the menu: one flying lap against the real pole lap, a duel for a single corner, three years of real qualifying, and a pit wall that
+replays eleven real races lap by lap and predicts the result before it happens. Keyboard, gamepad or touch.
 
 ## How it learns
 
-The driver sees 31 numbers: its speed, the room on each side, the bends ahead, and how the car feels. Fifteen times a second it
-picks a steering and a pedal position. It earns points for distance and loses them for leaving the road. It never sees a racing line.
+The method is PPO, proximal policy optimisation, written from scratch. One round of it takes about a tenth of a second at full speed:
 
-Training is PPO, written from scratch in C, followed by an evolution strategy for the last tenths. The network has two hidden
-layers of 64. The simulator the game runs, in JavaScript, is the referee for every lap time.
+1. **Drive.** 128 cars make 8,192 choices, each nudged at random. That's the exploring.
+2. **Score.** A second network, the critic, guesses how many points should follow each moment. A choice that earned more than the guess was a good one.
+3. **Adjust.** Good choices become likelier and bad ones rarer, but no round may move the driver far. That's the "proximal" part.
+4. **Test.** One lap with nothing random, against the clock. Wherever it slips gets extra practice in the next round.
 
-The drivers you race are trained further, in changing grip, wind and heavy rain, with eyesight that can be metres out. So they leave a
-margin, and still make mistakes.
+The driver sees 31 numbers, fifteen times a second: its speed, the room on each side, the bends ahead and how the car feels. It picks a steering and a
+pedal position. It earns a point for each metre and pays a fine for leaving the road that grows with speed. Nobody shows it a racing line, a braking
+point or a real lap. The coach's setting changes only the size of the fine: careful, balanced or daredevil.
 
-`practice.html` is a small version you can watch learning live: draw your own road and a car teaches itself to drive it.
+The training runs in its own thread, and the neural network sums run in a small WebAssembly program that the page writes for itself.
+
+## Is the comparison fair?
+
+The car is fitted to the real speeds of the pole lap, then held to the best three sectors anyone set that day. That can only be measured to about 0.2 s
+a lap, so a smaller gap than that counts as neither a win nor a loss. The track limits are stricter than F1's.
+[The rules, and what is simplified](docs/design-f1.md).
+
+## How the picture is made
+
+| Technique | Where |
+|---|---|
+| Batching, frustum culling | Scenery is joined into a few large pieces, cut into tiles so whatever is behind you is skipped |
+| Level of detail, imposters | Near trees are full 3D, far ones are flat pictures taken of them. Cars have two versions |
+| Light baking | Sun shadows and floodlight pools are worked out once when a track loads |
+| Trim sheet, mesh quantization | One picture holds the materials of every building, and positions are stored in small whole numbers |
+| Object pooling | Cars and the cockpit are reused from race to race, so memory stays flat |
+| Procedural generation, audio synthesis | Every tree, stand, car, texture and engine note is made by code. There are no model, image or sound files |
+| Motion blur | Follows the camera and each car, and grows with speed. Fast wheels smear |
+| Tree shaking | `build.mjs` leaves out code that nothing on the page can reach |
+
+Occlusion culling was measured and left out: removing exactly the pieces that can't be seen saved 0.3 ms a frame at best.
 
 ## Build and test
 
 You need Node 22 or later. There is nothing to install.
 
-    node build.mjs          # writes index.html and practice.html
+    node build.mjs          # writes index.html
     node --test             # everything
 
-## Train your own driver
-
-This part needs a Mac, for Apple's Accelerate library. Build the trainers once:
-
-    mkdir -p training/bin
-    for t in train polish; do clang -Ofast -mcpu=native -DACCELERATE_NEW_LAPACK -framework Accelerate tools/$t.c -o training/bin/$t; done
-    cp training/bin/train training/bin/train-race
-
-Then, for one circuit:
-
-    tools/school.sh monza easy && tools/school.sh monza real && tools/school.sh monza tune 60 && tools/school.sh monza race && tools/school.sh monza rain
-    node tools/graduate.mjs monza && node tools/verify.mjs monza && node tools/brains.mjs && node build.mjs
-
-`verify.mjs` runs the fairness checks and decides whether the page may call a lap a win.
-`node tools/racecheck.mjs monza data/agents/monza-race.f32 rain 3` runs a whole race and reports who left the road.
+`src/live.js` is the learner, `src/fast.js` its WebAssembly, `src/learn.js` the training loop, and `src/lab.js` the screen you watch it on.
+`src/f1.js` is the car every driver learns in.
 
 ## Rebuild the data
 
 `tools/fetch.mjs`, `fetch-quali.mjs` and `fetch-race.mjs` download it. Then `circuit.mjs` makes the road, car and real laps, `trim.mjs` takes off
 any grip too much, `history.mjs` adds qualifying since 2023 and `races.mjs` makes the pit wall.
+
+`tools/train.c` and `tools/school.sh` are a separate, much longer trainer for a Mac, used to check that the cars are fair. Nothing it makes is in the game.
 
 ## Credits and licences
 

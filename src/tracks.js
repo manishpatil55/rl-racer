@@ -1,6 +1,7 @@
 // Everything the game knows about one circuit: the road, the real pole lap, the trained drivers and the corners.
-import { makeCircuit, flyingLap, along, F1_OBS } from './f1.js';
-import { Net } from './ppo.js';
+import { makeCircuit, flyingLap, along } from './f1.js';
+import { driver, testLap, safeSpeeds } from './live.js';
+import { findCorners } from './sketch.js';
 import { makeCoach } from './sim.js';
 
 export const DRIVERS = { 1: 'Verstappen', 4: 'Norris', 81: 'Piastri', 16: 'Leclerc', 12: 'Antonelli' };
@@ -28,16 +29,27 @@ export function makeReplay(c, rows, time) {
     timeAt(s) { const q = Math.max(0, Math.min(c.n - 1e-6, s / c.ds)), i = Math.floor(q); return bySpot[i] + (bySpot[i + 1] - bySpot[i]) * (q - i); } };
 }
 
-const unpack = w => { const b = atob(w), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
-export function driverFrom(w) { const net = new Net([F1_OBS, 64, 64, 2]); net.p.set(unpack(w).subarray(0, net.p.length)); return o => net.forward(o); }
+/** One of your drivers' own laps, driven now, in this page. If it can't finish, you get the run up to where it left the road. */
+export function driveLap(c, brain) {
+  const q = testLap(c, brain, safeSpeeds(c), { record: true }); if (q.time) { const rows = q.rows.filter(r => r[1] > -90); return { rows, time: q.time, replay: makeReplay(c, rows, q.time), dist: c.length }; }
+  const r = flyingLap(c, brain, true, 1); return { failed: true, time: 0, dist: r.dist, rows: r.rows, replay: makeReplay(c, r.rows, 0) };
+}
+/** The perfect lap on a drawn track as a recording: the quickest line at the quickest speeds, timed along the line itself. */
+function perfectRows(c, line, V, time) {
+  const n = c.n, at = i => ((i % n) + n) % n, px = line.map((o, i) => c.x[i] + c.nx[i] * o), py = line.map((o, i) => c.y[i] + c.ny[i] * o), step = Array.from({ length: n }, (_, i) => Math.hypot(px[at(i + 1)] - px[i], py[at(i + 1)] - py[i])), rows = []; let whole = 0; for (let i = 0; i < n; i++) whole += 2 * step[i] / (V[i] + V[at(i + 1)]);
+  let t = 0; const from = -Math.round(120 / c.ds), to = n + Math.round(300 / c.ds), k = time / whole; for (let i = from; i <= to; i++) { const j = at(i), v = V[j], w = V[at(i + 1)], a = (w * w - v * v) / (2 * step[j]); rows.push([t, i * c.ds, line[j], v, Math.max(-1, Math.min(1, a > 0 ? 0.35 + a / 12 : a < -6 ? a / 35 : 0.1))]); t += k * 2 * step[j] / (v + w); } const zero = rows[-from][0]; for (const r of rows) r[0] -= zero; return { rows, time };
+}
 
-/** A trained driver's own flying lap, driven now, in this page. */
-export function driveLap(c, brain) { const r = flyingLap(c, brain, true); if (!r.time) return { failed: true, dist: r.dist, rows: r.rows, replay: makeReplay(c, r.rows, 0), time: 0 }; const rows = r.rows.filter(q => q[1] > c.length - 90 && q[1] < 2 * c.length + 240).map(q => [q[0] - r.start, q[1] - c.length, q[2], q[3], q[4]]); return { rows, time: r.time, replay: makeReplay(c, rows, r.time), dist: r.dist }; }
-
-export function openTrack(slug, data, brains) {
-  const c = makeCircuit(data), lap = data.laps[0], realRows = lap.rows.map(r => [r[0], r[1], r[2], r[3] / 3.6, r[5] ? -1 : r[4] / 100]), real = makeReplay(c, realRows, lap.time), race = driverFrom((brains.r || brains.q).w), ai = driveLap(c, driverFrom(brains.q.w));
-  const N = data.best, V = data.bestV; // the fastest line the road allows: the coach, the painted line and lost cars use it
-  const corners = (CORNERS[slug] || []).map(([name, s0]) => { let s = s0, m = 0; for (let d = -30; d <= 30; d += 5) { const k = Math.abs(along(c, c.k, s0 + d)); if (k > m) { m = k; s = s0 + d; } } return { name, s, k: along(c, c.k, s) }; });
+/** saved: what drivers.js kept for this circuit, or null when nobody has been trained here yet. */
+export function openTrack(slug, data, saved) {
+  const c = makeCircuit(data), mine = !!data.mine, N = data.best, V = data.bestV, lap = mine ? null : data.laps[0], perfect = mine ? perfectRows(c, N, V, data.ideal) : null; // the fastest line the road allows: the coach, the painted line and lost cars use it
+  const realRows = mine ? perfect.rows : lap.rows.map(r => [r[0], r[1], r[2], r[3] / 3.6, r[5] ? -1 : r[4] / 100]), time = mine ? perfect.time : lap.time, real = makeReplay(c, realRows, time);
+  const corners = mine ? findCorners(c) : (CORNERS[slug] || []).map(([name, s0]) => { let s = s0, m = 0; for (let d = -30; d <= 30; d += 5) { const k = Math.abs(along(c, c.k, s0 + d)); if (k > m) { m = k; s = s0 + d; } } return { name, s, k: along(c, c.k, s) }; });
   const brakes = []; { let on = -1; for (let i = 0; i < realRows.length; i++) { const r = realRows[i]; if (r[4] < -0.5 && on < 0) on = i; if (on >= 0 && r[4] >= -0.5) { const a = realRows[on]; if (a[3] > 55 && a[3] - r[3] > 22 && r[1] < c.length) { let m = 0; for (let d = -30; d < 90; d += 5) { const k = along(c, c.k, r[1] + d); if (Math.abs(k) > Math.abs(m)) m = k; } brakes.push({ s: r[1] + 5, k: m }); } on = -1; } } }
-  return { slug, name: data.name, c, data, real, ai, race, line: N, speeds: V, coach: makeCoach(c, N, V), corners, brakes, holder: { number: lap.driver, name: DRIVERS[lap.driver], full: FULL[lap.driver], time: lap.time }, others: data.laps.slice(1).map(l => ({ name: DRIVERS[l.driver], time: l.time })), top: Math.max(...V), verified: !!brains.verified };
+  const t = { slug, name: data.name, mine, c, data, real, line: N, speeds: V, coach: makeCoach(c, N, V), corners, brakes, holder: mine ? { number: 0, name: 'Perfect lap', full: 'A perfect lap', time } : { number: lap.driver, name: DRIVERS[lap.driver], full: FULL[lap.driver], time: lap.time }, top: Math.max(...V) }; giveDriver(t, saved); return t;
+}
+/** Puts your trained driver, and its younger selves, on this track. */
+export function giveDriver(t, saved) {
+  const s = saved && saved.state, best = s && s.best; t.saved = saved || null; t.brain = best ? driver(best.w, 48) : null; t.ai = t.brain ? driveLap(t.c, t.brain) : { time: 0 }; t.ages = null;
+  t.rivals = best ? [{ time: best.time, spent: best.spent, brain: t.brain }, ...s.ages.filter(a => a.time && a.time < best.time * 1.3 && a.time > best.time + 0.05).map(a => ({ time: a.time, spent: a.spent, brain: driver(a.w, 48) })).sort((a, b) => a.time - b.time)] : [];
 }

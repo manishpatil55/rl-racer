@@ -26,7 +26,7 @@ export function makeRace({ c, brain, line, coach, day, kind = 'race', laps = 3, 
     const p = k.p, L = along(c, c.left, p.s), R = -along(c, c.right, p.s), out = p.n > L - 0.2 || p.n < R + 0.2; if (out && p.v > 4) k.lost = true; else if (k.lost && p.n < L - 1.4 && p.n > R + 1.4 && Math.abs(p.turn) < 0.12) k.lost = false;
     if (k.tick++ % F1_EVERY === 0) {
       const eye = k.eye * (1 + 0.8 * k.dirty + 0.6 * k.life.tired + (race.day.rain > 0.3 ? 0.4 : 0)); k.errV += (-k.errV * 0.9 - k.err * 0.5) / 15 + N01() * eye * 0.24; k.err = clamp(k.err + k.errV / 15, -3 * eye, 3 * eye);
-      const see = { ...p, s: p.s + k.err, n: p.n - k.pull }, a = brain(senseF1(c, see, k.obs)); k.act = [clamp(a[0], -1, 1), clamp(a[1], -1, 1)];
+      const see = { ...p, s: p.s + k.err, n: p.n - k.pull }, a = (k.brain || brain)(senseF1(c, see, k.obs)); k.act = [clamp(a[0], -1, 1), clamp(a[1], -1, 1)];
       if (k.lost) { const d = 9 + p.v * 0.45, aim = clamp(p.n * 0.25, -2, 2), turn = Math.atan2(aim - p.n, d) - p.turn, w = 2 * Math.sin(turn) / d + along(c, c.k, p.s + d * 0.4), most = Math.min(F1_LOCK, c.car.mu * p.grip * (G + c.car.cL * p.v * p.v) / Math.max(p.v * p.v, 1)), want = Math.min(0.75 * coach.pace(p.s + p.v * 0.4, k.life.grip), 45 * k.life.grip); k.act = [clamp(w / most / F1_OVER, -1, 1), clamp((want - p.v) * 0.25, -1, 0.8)]; }
       if (k.follow) k.act[1] = Math.min(k.act[1], k.follow);
     }
