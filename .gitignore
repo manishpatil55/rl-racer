@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+# practice runs, logs and compiled trainers (made by tools/school.sh)
+training/
+# downloads from OpenF1 and TUMFTM (fetched again by tools/fetch*.mjs)
+data/raw/

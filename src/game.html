@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beat the Lap</title>
+<meta name="description" content="Race a self-taught AI and the real 2025 pole lap at Suzuka, Monza, Spa, Silverstone or Interlagos. A 3D racing game that runs in your browser.">
+<meta name="theme-color" content="#0a0e14">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,500;1,600;1,700&family=Rubik:wght@400;500;600;700&display=swap">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body data-at="boot">
+<canvas id="view" tabindex="-1" role="img" aria-label="3D view of the circuit"></canvas>
+
+<main class="menu" id="menu">
+  <div class="title"><h1 id="target">Beat 1:26.983</h1><p id="holder"></p></div>
+  <nav class="modes" id="modes" aria-label="What to do"></nav>
+  <section class="setup" id="setup" aria-label="Set up the event"></section>
+  <section class="tracks" id="tracks" aria-label="Circuit"></section>
+</main>
+
+<div class="hud" id="hud" hidden>
+  <ol class="tower" id="tower" aria-label="Order"></ol>
+  <section class="clock"><b id="clock">0:00.000</b><span class="delta"><i id="bar"></i></span><span id="gap"></span></section>
+  <canvas id="map" class="map" role="img" aria-label="Track map"></canvas>
+  <p class="call" id="call" role="status"></p>
+  <p class="flash" id="flash" aria-live="polite"></p>
+  <div class="lights" id="lights" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <section class="car" id="carbox" aria-label="Car condition">
+    <div class="tyres" id="tyres"><i></i><i></i><i></i><i></i></div>
+    <dl id="vitals"></dl>
+  </section>
+  <section class="speed" aria-label="Speed"><div class="revs" id="revs"></div><b id="gear">1</b><span><em id="kmh">0</em> km/h</span><div class="pedals"><i id="gas"></i><i id="brk"></i></div></section>
+  <canvas id="chart" class="chart" role="img" aria-label="Speed along the lap for each car" hidden></canvas>
+  <div class="bar" id="tools"></div>
+</div>
+<div class="pads" id="pads" hidden><div class="stick" id="stick"><i></i></div><button data-pad="brake">Brake</button><button data-pad="boost">Boost</button></div>
+<section class="card" id="card" hidden role="dialog" aria-labelledby="cardTitle"><h2 id="cardTitle"></h2><div id="cardBody"></div><div class="row" id="cardRow"></div></section>
+<section class="sheet" id="sheet" hidden></section>
+<p class="boot" id="boot"><b>Beat the Lap</b><span id="bootText">Laying the road…</span></p>
+<script>addEventListener('error', e => { const boot = document.getElementById('boot'); if (e.target.tagName === 'LINK' || boot.classList.contains('gone')) return; document.getElementById('bootText').textContent = window.THREE ? 'This browser couldn’t start the 3D view. Try a recent Chrome, Safari, Edge or Firefox with graphics acceleration on.' : 'Part of the game didn’t load. Check your connection, then reload the page.'; }, true);</script>
+<script id="circuit-data" type="application/json">/*CIRCUITS*/</script>
+<script id="brain-data" type="application/json">/*BRAINS*/</script>
+<script id="race-data" type="application/json">/*RACES*/</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/Pass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script>
+{
+/*PAGE*/
+}
+</script>
+</body>
+</html>

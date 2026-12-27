@@ -1,0 +1,9 @@
+// Last step of measuring a car. Searches smooth lines, from the calibrated one and from the trained driver's, for a quicker perfect lap
+// than circuit.mjs found. If there is one, the car was too good: grip comes off until that lap equals the best three sectors anyone set.
+// It only ever takes grip away. TRACK=<slug> node tools/trim.mjs <brain.f32>
+import { readFileSync, writeFileSync } from 'node:fs'; import { brain, circuit as c } from './referee.mjs'; import { flyingLap } from '../src/f1.js'; import { quickestLine } from './perfect.mjs';
+const slug = process.env.TRACK, file = new URL(`../data/${slug}.json`, import.meta.url), d = JSON.parse(readFileSync(file)), net = brain(process.argv[2]), lap = flyingLap(c, x => net.forward(x), true), starts = [d.best];
+if (lap.time) { const R = lap.rows, N = []; let j = 1; for (let i = 0; i < c.n; i++) { const s = c.length + i * c.ds; while (R[j][1] < s) j++; const a = R[j - 1], b = R[j]; N.push(a[2] + (b[2] - a[2]) * (s - a[1]) / (b[1] - a[1])); } starts.push(N); }
+const cut = g => ({ ...c.car, mu: c.car.mu * g, muX: c.car.muX * g }), found = quickestLine(c, starts, c.car, { sweeps: 12 }); let g = 1;
+if (found.t < d.ideal) { let a = 0.97, b = 1; for (let i = 0; i < 12; i++) { const m = (a + b) / 2, t = quickestLine(c, [found.line], cut(m), { sweeps: 0, exact: found.kn }).t; t > d.ideal ? a = m : b = m; } g = a; const q = quickestLine(c, [found.line], cut(g), { sweeps: 0, exact: found.kn }); d.car = { ...d.car, mu: +(d.car.mu * g).toPrecision(6), muX: +(d.car.muX * g).toPrecision(6) }; d.best = q.line.map(v => +v.toFixed(3)); d.bestV = q.v.map(v => +v.toFixed(2)); writeFileSync(file, JSON.stringify(d)); }
+console.log(`${slug}: quickest smooth lap found ${found.t.toFixed(3)}, should be no less than ${d.ideal}; ${g < 1 ? `grip cut by ${((1 - g) * 100).toFixed(2)}%` : 'car left alone'}`);

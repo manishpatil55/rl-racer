@@ -1,0 +1,27 @@
+{
+ "suzuka": {
+  "time": 86.973,
+  "close": true,
+  "text": "I checked the lap in ways that don’t trust the simulator: the path it drove matches its steering, never asks for more than 101% of the car’s grip, and is slower than a perfect lap. A separate calculation on the map gives that path 1:26.986. But I can only measure how good the real car was to about 0.2 s a lap, and this gap is smaller than that. So it’s too close to call."
+ },
+ "monza": {
+  "time": 78.83,
+  "close": true,
+  "text": "I checked the lap in ways that don’t trust the simulator: the path it drove matches its steering, never asks for more than 101% of the car’s grip, and is slower than a perfect lap. A separate calculation on the map gives that path 1:18.762. But I can only measure how good the real car was to about 0.2 s a lap, and this gap is smaller than that. So it’s too close to call."
+ },
+ "spa": {
+  "time": 100.465,
+  "close": true,
+  "text": "I checked the lap in ways that don’t trust the simulator: the path it drove matches its steering, never asks for more than 101% of the car’s grip, and is slower than a perfect lap. A separate calculation on the map gives that path 1:40.519. But I can only measure how good the real car was to about 0.2 s a lap, and this gap is smaller than that. So it’s too close to call."
+ },
+ "silverstone": {
+  "time": 84.862,
+  "close": true,
+  "text": "I checked the lap in ways that don’t trust the simulator: the path it drove matches its steering, never asks for more than 101% of the car’s grip, and is slower than a perfect lap. A separate calculation on the map gives that path 1:24.894. But I can only measure how good the real car was to about 0.2 s a lap, and this gap is smaller than that. So it’s too close to call."
+ },
+ "interlagos": {
+  "time": 69.637,
+  "close": true,
+  "text": "I checked the lap in ways that don’t trust the simulator: the path it drove matches its steering, never asks for more than 101% of the car’s grip, and is slower than a perfect lap. A separate calculation on the map gives that path 1:09.624. But I can only measure how good the real car was to about 0.2 s a lap, and this gap is smaller than that. So it’s too close to call."
+ }
+}
