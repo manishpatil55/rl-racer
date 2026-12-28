@@ -1,4 +1,4 @@
-// A second opinion on a lap, sharing nothing with the simulator but the car's numbers. It takes the path the AI drove in real
+// A second opinion on a lap, sharing nothing with the simulator but the car's numbers. It takes the path the driver drove in real
 // metres, measures its bends from the points alone, and works out the quickest any car with this grip could cover it.
 // Doing the same to the calibrated best line shows whether the map's rounding helps one more than the other.
 // TRACK=<slug> node tools/crosscheck.mjs <brain.f32>
@@ -24,4 +24,4 @@ export function fastest(nAt, half, spot = globalThis.map) { // half: metres each
 const net = brain(process.argv[2]), r = flyingLap(c, x => net.forward(x), true), rows = r.rows.filter(a => a[1] >= c.length - 60 && a[1] <= 2 * c.length + 60); let j = 1;
 const N = []; for (let s = 0; s <= c.length; s++) { while (j < rows.length - 1 && rows[j][1] < c.length + s) j++; const a = rows[j - 1], b = rows[j]; N.push(a[2] + (b[2] - a[2]) * (c.length + s - a[1]) / (b[1] - a[1])); }
 const mine = s => N[Math.min(N.length - 1, Math.round(s))], SN = spline(d.best), best = s => SN(s)[0] /* as smooth a curve as the road: straight pieces between points would add bends nobody drove */; const pole = Math.min(...d.laps.map(l => l.time));
-console.log(`${slug}: AI drove ${r.time.toFixed(3)}, pole ${pole.toFixed(3)}, best sectors ${d.ideal.toFixed(3)}`); for (const [name, road] of [['map', spot], ['simulator road', spotSim]]) for (const h of [10, 5]) console.log(name + `  bends measured over +-${h} m: fastest possible on the AI's path ${fastest(mine, h, road).toFixed(3)}, on the calibrated best line ${fastest(best, h, road).toFixed(3)}`);
+console.log(`${slug}: driver took ${r.time.toFixed(3)}, pole ${pole.toFixed(3)}, best sectors ${d.ideal.toFixed(3)}`); for (const [name, road] of [['map', spot], ['simulator road', spotSim]]) for (const h of [10, 5]) console.log(name + `  bends measured over +-${h} m: fastest possible on the AI's path ${fastest(mine, h, road).toFixed(3)}, on the calibrated best line ${fastest(best, h, road).toFixed(3)}`);

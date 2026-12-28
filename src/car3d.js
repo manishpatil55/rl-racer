@@ -72,6 +72,13 @@ function shapes(fine) {
   const body = [['paint', paint.geometry()], ['carbon', carbon.geometry()], ['trim', trim.geometry()], ['hole', hole, m.clone().makeScale(1.7, 1, 1).setPosition(0.1, 0.612, 0)]], head = [['trim', helmet, sit], ['carbon', visor, sit]];
   return made[fine] = { body: weld(fine < 1 ? [...body, ...head, ['paint', wing, shut]] : body), head: weld(head), flap: weld([['paint', wing]]), wheelF: wheel(0.305), wheelR: wheel(0.405), fastF: wheel(0.305, true), fastR: wheel(0.405, true) };
 }
+/** The wide body: flared arches over all four tyres, and skirts along the floor that swell into the rear ones. */
+let widened = null;
+function wideBody() {
+  if (widened) return widened; const arch = (w, r0) => { const top = new Skin(), lip = new Skin(), half = w / 2 + 0.035, at = (a, r, z) => [Math.cos(a) * r, Math.sin(a) * r, z], from = 0.3, sweep = 2.55; top.sheet((u, v) => { const a = from + v * sweep, e = Math.abs(u) ** 5; return at(a, r0 + 0.02 * Math.sin(v * Math.PI) - 0.03 * e, u * half); }, 14, 22, 0.012); for (const k of [1, -1]) lip.path(Array.from({ length: 9 }, (_, i) => V(...at(from + i / 8 * sweep, r0 - 0.027 + 0.02 * Math.sin(i / 8 * Math.PI), k * half))), 0.011); return weld([['paint', top.geometry()], ['trim', lip.geometry()]]); };
+  const side = new Skin(), edge = new Skin(); for (const k of [1, -1]) { side.hull([[1.12, 0.07, 0.1, 0.015, 0.5], [0.7, 0.06, 0.155, 0.035, 0.45], [-0.5, 0.06, 0.18, 0.045, 0.45], [-1.05, 0.065, 0.27, 0.075, 0.5], [-1.33, 0.1, 0.4, 0.1, 0.55], [-1.39, 0.16, 0.38, 0.06, 0.6]], k * 0.8, 18); edge.sheet((u, v) => [1.05 - v * 2.3, 0.05, k * (0.8 + 0.055 * u)], 3, 8, 0.014); }
+  return widened = { front: arch(0.305, 0.45), rear: arch(0.405, 0.412), side: weld([['paint', side.geometry()], ['carbon', edge.geometry()]]) };
+}
 const LAMP = new THREE.BoxGeometry(0.03, 0.11, 0.09), DISC = new THREE.RingGeometry(0.1, 0.2, 24), garage = { solid: [], ghost: [] };
 
 /** One material paints the whole car: each corner says which part it is, and the car's colours sit in a small table. */
@@ -87,9 +94,9 @@ function skin(ghost, U) {
 }
 
 /** world: the one it will drive in, so shade from trees and stands falls on it. Cars come out of a garage and go back with freeCar. */
-export function makeCar(colour, { ghost = false, accent = 0xf2f2ee, tyre = 'soft', light = null } = {}) {
+export function makeCar(colour, { ghost = false, accent = 0xf2f2ee, tyre = 'soft', light = null, wide = false } = {}) {
   const parked = garage[ghost ? 'ghost' : 'solid'].findIndex(k => k.userData.light === light); let car = parked >= 0 ? garage[ghost ? 'ghost' : 'solid'].splice(parked, 1)[0] : null; if (!car) car = build(ghost, light);
-  const u = car.userData, c = new THREE.Color(colour).convertSRGBToLinear(), t = u.skin.userData.tint; if (ghost) for (const q of t) q.copy(c); else { t[0].copy(c); t[2].set(accent).convertSRGBToLinear(); } setTyres(car, tyre); Object.assign(u, { dive: 0, lean: 0, heave: 0 }); u.wheels.forEach(w => { w.roll = 0; }); car.visible = true; u.head.visible = true; detail(car, 0); return car;
+  const u = car.userData, c = new THREE.Color(colour).convertSRGBToLinear(), t = u.skin.userData.tint; if (ghost) for (const q of t) q.copy(c); else { t[0].copy(c); t[2].set(accent).convertSRGBToLinear(); } setTyres(car, tyre); Object.assign(u, { dive: 0, lean: 0, heave: 0 }); u.wheels.forEach(w => { w.roll = 0; }); car.visible = true; u.head.visible = true; if (wide && !u.kit) u.kit = [...u.wheels.map(w => u.put(wideBody()[w.front ? 'front' : 'rear'], w.hub)), u.put(wideBody().side, u.whole)]; u.wide = wide; if (u.kit) for (const k of u.kit) k.visible = wide; detail(car, 0); return car;
 }
 function build(ghost, light) {
   const near = shapes(1), far = shapes(0.35), car = new THREE.Group(), body = new THREE.Group(), whole = new THREE.Group(), m = skin(ghost, light), put = (g, to, casts = !ghost) => { const q = new THREE.Mesh(g, m); q.scale.setScalar(4); q.castShadow = casts; q.receiveShadow = !ghost; to.add(q); return q; };
@@ -97,14 +104,23 @@ function build(ghost, light) {
   const lamp = new THREE.Mesh(LAMP, new THREE.MeshBasicMaterial({ color: 0x2a0505 })); lamp.position.set(-2.38, 0.35, 0); body.add(lamp);
   const wheels = [], discs = []; for (const [x, w, a, b, fast] of [[1.8, 0.305, near.wheelF, far.wheelF, near.fastF], [-1.8, 0.405, near.wheelR, far.wheelR, near.fastR]]) for (const k of [1, -1]) { const hub = new THREE.Group(); hub.position.set(x, 0.36, -k * (0.995 - w / 2)); const spin = put(a, hub); spin.userData = { near: a, far: b, fast };
     const hot = new THREE.Mesh(DISC, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); hot.position.z = -k * (w / 2 + 0.006); hot.visible = false; hub.add(hot); car.add(hub); wheels.push({ hub, spin, front: x > 0, left: k > 0, roll: 0, fast: false }); discs.push(hot); }
-  car.userData = { body, whole, plain, wheels, flap, lamp, head, discs, skin: m, ghost, light, dive: 0, lean: 0, heave: 0 }; return car;
+  car.userData = { put, kit: null, wide: false, body, whole, plain, wheels, flap, lamp, head, discs, skin: m, ghost, light, dive: 0, lean: 0, heave: 0 }; return car;
 }
 /** Put a car away for the next race instead of throwing it out. */
 export function freeCar(car) { if (car.parent) car.parent.remove(car); const u = car.userData; for (const o of u.body.children.slice()) if (![u.whole, u.plain, u.lamp].includes(o)) u.body.remove(o); const g = garage[u.ghost ? 'ghost' : 'solid']; if (!g.includes(car)) g.push(car); }
 /** A new world has new light, so cars made for the old one are scrapped. */
 export function emptyGarage() { for (const k of ['solid', 'ghost']) { for (const car of garage[k]) { car.userData.skin.dispose(); car.userData.lamp.material.dispose(); for (const d of car.userData.discs) d.material.dispose(); } garage[k] = []; } }
+/** Many simple cars in one draw call. tint(i, colour) and put(i, matrix or null) set one of them. */
+export function makeCrowd(count, light) {
+  const far = shapes(0.35), list = [[far.body, 0, 0, 0]]; for (const [x, w, g] of [[1.8, 0.305, far.wheelF], [-1.8, 0.405, far.wheelR]]) for (const k of [1, -1]) list.push([g, x, 0.36, -k * (0.995 - w / 2)]);
+  const P = [], N = [], C = [], I = [], dark = { carbon: 0.10, rubber: 0.04, alloy: 0.22, trim: 0.7, ring: 0.5 }; for (const [g, x, y, z] of list) { const at = P.length / 3, p = g.attributes.position.array, q = g.attributes.normal.array, k = g.attributes.aPart.array; for (let i = 0; i < p.length; i += 4) { P.push(p[i] / 32767 * 4 + x, p[i + 1] / 32767 * 4 + y, p[i + 2] / 32767 * 4 + z); N.push(q[i] / 127, q[i + 1] / 127, q[i + 2] / 127); const v = KEYS[k[i]] === 'paint' ? 1 : dark[KEYS[k[i]]] ?? 0.08; C.push(v, v, v); } for (const i of g.index.array) I.push(at + i); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0, transparent: false, opacity: 0 }); m.onBeforeCompile = p => { if (light) baked(p, light, 'soft', { reach: 0.4, slack: 0.4 }); p.fragmentShader = p.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * .22;'); }; m.customProgramCacheKey = () => `crowd ${!!light}`;
+  const mesh = new THREE.InstancedMesh(geo, m, count), none = new THREE.Matrix4().makeScale(0, 0, 0); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; for (let i = 0; i < count; i++) mesh.setMatrixAt(i, none);
+  return { mesh, put(i, matrix) { mesh.setMatrixAt(i, matrix || none); }, tint(i, r, g, b) { mesh.instanceColor.setXYZ(i, r, g, b); }, done() { mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; }, free() { geo.dispose(); m.dispose(); } };
+}
 /** Swap to the simple car when it is small on screen. apparent: metres away, divided by the zoom. */
-export function detail(car, apparent) { const u = car.userData, plain = apparent > (u.plain.visible ? 62 : 70); if (plain === u.plain.visible) return; u.plain.visible = plain; u.whole.visible = !plain; for (const w of u.wheels) w.spin.geometry = w.spin.userData[plain ? 'far' : w.fast ? 'fast' : 'near']; }
+export function detail(car, apparent) { const u = car.userData, plain = apparent > (u.plain.visible ? 62 : 70); if (plain === u.plain.visible) return; u.plain.visible = plain; u.whole.visible = !plain; if (u.kit) for (const k of u.kit) k.visible = u.wide && !plain; for (const w of u.wheels) w.spin.geometry = w.spin.userData[plain ? 'far' : w.fast ? 'fast' : 'near']; }
 export const setTyres = (car, kind) => { if (!car.userData.ghost) car.userData.skin.userData.tint[KEYS.indexOf('ring')].set(TYRES[kind].colour).convertSRGBToLinear(); };
 
 /** Put a car on the road and make it look alive. p: s, n, turn, v, ax, ay (m/s2), steer (wheel angle, rad), drs, brake, spin[4]?, hot (brake temp), rain. */

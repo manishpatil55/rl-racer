@@ -2,9 +2,9 @@
 // between files and only what a file exports can be seen by the others.
 import { readFileSync } from 'node:fs';
 
-const FILES = ['core', 'ppo', 'f1', 'fast', 'live', 'perfect', 'sketch', 'drivers', 'sim', 'life', 'race', 'tracks', 'render', 'bake', 'mesh', 'woods', 'world', 'car3d', 'sound', 'strategy', 'pitwall', 'board', 'easel', 'lab', 'game'];
+const FILES = ['core', 'words', 'ppo', 'f1', 'fast', 'live', 'senses', 'rivals', 'school', 'league', 'record', 'judge', 'perfect', 'sketch', 'drivers', 'sim', 'life', 'race', 'tracks', 'render', 'meter', 'bake', 'mesh', 'woods', 'world', 'car3d', 'sound', 'strategy', 'pitwall', 'records', 'board', 'easel', 'student', 'stage', 'charts', 'report', 'lab', 'paddock', 'game'];
 /** What the learner needs in its own thread. */
-export const LEARNER = ['core', 'ppo', 'f1', 'fast', 'live', 'perfect', 'sketch', 'learn'];
+export const LEARNER = ['core', 'words', 'ppo', 'f1', 'fast', 'live', 'senses', 'rivals', 'school', 'league', 'record', 'judge', 'perfect', 'sketch', 'academy', 'trial', 'learn'];
 const read = f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 
 function exportsOf(src) {

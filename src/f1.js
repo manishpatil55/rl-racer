@@ -57,8 +57,8 @@ export function stepF1(c, car, steer, pedal, dt = F1_DT) {
   if (load > 1) { scrub = 25 * (load - 1); car.k /= load; load = 1; }   // past the limit: it slides wide and slows
   const spare = Math.sqrt(1 - load * load);
   const push = pedal > 0 ? Math.min(pedal * muX * 0.62 * cap * spare, pedal * q.P * car.power / Math.max(v, 5)) : pedal * muX * cap * spare;
-  const wing = c.drs[Math.floor((((car.s / c.ds) % c.n) + c.n) % c.n)] ? q.drs : 1;
-  const a = push - q.cD * car.aero * wing * v * v - G * along(c, c.up, car.s) - 0.15 - scrub;
+  const wing = car.flap !== 0 && c.drs[Math.floor((((car.s / c.ds) % c.n) + c.n) % c.n)] ? q.drs : 1; // in a race the flap (0 or 1) only opens close behind another car
+  const a = push - q.cD * (car.drag ?? car.aero) * wing * v * v - G * along(c, c.up, car.s) - 0.15 - scrub;
   car.v = Math.max(3, v + a * dt);
   // Move along the road, reading its bend at the middle of the step: reading it at the start shifts every corner by up to a metre.
   const road = along(c, c.k, car.s), move = car.v * Math.cos(car.turn) / (1 - car.n * road), half = dt / 2;
@@ -72,6 +72,9 @@ export function stepF1(c, car, steer, pedal, dt = F1_DT) {
   return car;
 }
 
+/** The air behind another car, d metres back and dn metres to one side. tow: less drag; dirty: less downforce. Both from 0 to 1. */
+export const wake = (d, dn) => { if (d <= 1 || d >= 95) return [0, 0]; const beside = Math.exp(-((dn / 2.4) ** 2)); return [beside * Math.exp(-d / 45), beside * Math.min(1, 1.5 * Math.exp(-d / 18))]; };
+export const TOW = 0.16, DIRTY = 0.3; // the most drag a tow takes away, and the most downforce turbulence does
 const bendy = k => Math.sign(k) * Math.sqrt(Math.abs(k) * 20);
 
 /** What the driver knows: its own motion, how the car feels today, the room to each side, and the road ahead. */
@@ -79,7 +82,7 @@ export function senseF1(c, car, o) {
   const { v, s, n } = car;
   o[0] = v / 90; o[1] = (along(c, c.left, s) - n) / 10; o[2] = (along(c, c.right, s) + n) / 10;
   o[3] = Math.sin(car.turn) * 5; o[4] = Math.sign(car.k) * car.load; o[5] = car.pedal; o[6] = car.steer;
-  o[7] = along(c, c.up, s) * 10; o[8] = c.drs[Math.floor((((s / c.ds) % c.n) + c.n) % c.n)];
+  o[7] = along(c, c.up, s) * 10; o[8] = car.flap === 0 ? 0 : c.drs[Math.floor((((s / c.ds) % c.n) + c.n) % c.n)];
   let j = 9;
   for (const d of PREVIEW) o[j++] = bendy(along(c, c.k, s + d));
   for (const d of EDGES) { o[j++] = along(c, c.left, s + d) / 10; o[j++] = along(c, c.right, s + d) / 10; }

@@ -1,6 +1,7 @@
-# Beat 1:26.983 (design)
+# Beat the Lap (design)
 
-Put a reinforcement learning driver in a real F1 driver's place, on the real circuit, and see whether it can beat him.
+Watch a reinforcement learning driver teach itself a real F1 circuit, see it learn from its mistakes, then race it. The learning is the
+main thing; the racing is the reward for watching.
 
 ## The idea
 
@@ -15,9 +16,31 @@ learned. Now every driver starts from random numbers on the visitor's own comput
 everything that happens is shown: tries, crashes, points, test laps, time spent. `src/live.js` learns, `src/fast.js` makes it quick enough
 to watch, `src/lab.js` shows it.
 
-The price is speed. After a minute a driver laps cleanly but is around ten seconds off pole, and the page says so. The long trainer
+The price is speed. After a minute a driver laps cleanly but is around ten seconds off pole. In three full runs it stopped improving 5.8, 6.9 and 8.0% off, the
+last outside the 107% limit, and the page says so. The long trainer
 (`tools/train.c`, `tools/school.sh`) stays as a check on the cars: its best laps came out within 0.13 s of pole on all five circuits, so the
 cars can do the real times and no more.
+
+## The learning lab: what is measured, and what is only a rule of thumb
+
+Everything on the screen comes from the numbers the learner itself used. `src/record.js` sits beside the learner and copies them out; a test
+checks that the driver it produces is identical with and without it.
+
+- **Points.** One per metre, less a fine for leaving the road. The charts split what it was paid into metres, the flat part of the fine and the part that
+  grows with speed, and a test checks that they add up to the total.
+- **Blame.** The bars in a crash replay are the advantages PPO learned from: what followed a choice, less what the critic expected. In about a third
+  of crashes the last choice scores above zero, because the critic had already written the car off. The page says the blame lies earlier.
+- **Causes.** Too fast, not turning enough, turning in too much, drifting off. Simple rules on speed, side and bend sort them. They are labels for people; the
+  learner never sees them.
+- **Practice from mistakes.** Extra starts go to places where test laps slip and practice crashes. That is the only memory of mistakes besides the
+  network. PPO keeps no replay store, and the page does not pretend it does.
+- **Exam.** Every twelfth round, five laps with the brain frozen: one in the car it knows, and four in a car with a little less grip, power or downforce.
+- **Finished.** All three at once: under 0.2% quicker over 4 million choices, at least four of five exam laps clean three times running, and each round changing the
+  driver very little. It says "converged enough", never "optimal". At Interlagos, twice as much practice found another 0.13 s.
+- **Not a like-for-like race.** The page compares percentages off the pole and says a simulated car is not a real one.
+
+Tried and left out: starting from a notebook of saved crashes, averaging three learners, mirrored tracks, a faster-settling step size and bigger batches. None
+learned quicker.
 
 ## The rules, fixed before training (do not loosen them to get a win)
 
@@ -57,7 +80,7 @@ cars can do the real times and no more.
 
 ## What is in the game
 
-Teach a driver, race it, watch its younger selves race each other, beat the real pole lap, win one corner, three years of real qualifying
+Teach a driver in the learning lab, race it, race its younger selves, beat the real pole lap, win one corner, three years of real qualifying
 with your drivers placed in it, and the pit wall (eleven real Grands Prix replayed and forecast lap by lap), on five circuits. All
 but the last two also work on a track you draw.
 

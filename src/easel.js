@@ -1,7 +1,7 @@
 // The drawing board: draw a loop, get a circuit an F1 car can race on.
 import { makeCircuit } from './f1.js';
 import { BOARD, shape, circuitFrom, findCorners, surprise } from './sketch.js';
-import { clockText } from './tracks.js';
+import { clockText } from './words.js';
 
 const button = (text, f, kind = '') => { const b = document.createElement('button'); b.textContent = text; b.className = kind; b.onclick = f; return b; };
 /** env: { car, had: the last track drawn, worker(), use(circuit), close() } */

@@ -33,12 +33,16 @@ const SKY = `
   float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + vec2(17.1, 9.2); a *= .5; } return s; }
-  vec3 skyAt(vec3 d){
-    float y = max(d.y, 0.), m = max(dot(d, uSun), 0.); vec3 c = mix(uHorizon, uZenith, pow(clamp(y * 1.25, 0., 1.), .52));
+  // Haze, glow and clouds: the slow part, drawn small. The last number is how much cloud is in the way.
+  vec4 skyBase(vec3 d){
+    float y = max(d.y, 0.), m = max(dot(d, uSun), 0.), hid = 0.; vec3 c = mix(uHorizon, uZenith, pow(clamp(y * 1.25, 0., 1.), .52));
     c += uGlow * (pow(m, 6.) * .22 * (1. - y) + pow(m, 60.) * .55) * (1. - .8 * uCloud); vec3 flatc = vec3(dot(c, vec3(.3, .5, .2))); c = mix(c, flatc * vec3(.92, .97, 1.05) * (1.05 - .45 * y), smoothstep(.35, 1., uCloud) * .85);
     if (d.y > .015) { vec2 q = d.xz / (d.y + .12) * 1.15 + uT * .004; float n = fbm(q), k = smoothstep(.72 - uCloud * .5, .95 - uCloud * .35, n) * smoothstep(.015, .16, d.y); float lit = smoothstep(.0, .35, n - fbm(q + uSun.xz * .22));
-      vec3 cc = mix(uHorizon * .55 + uZenith * .3, uSunCol * (.62 + .5 * pow(m, 4.)) + uHorizon * .35, .35 + .65 * lit) * (1. - .55 * smoothstep(.6, 1., uCloud)); c = mix(c, cc, k * .85);
-      vec2 g = floor(d.xz / (d.y + .4) * 330.); float st = h2(g); c += uStars * step(.9982, st) * (.4 + 2. * fract(st * 991.)) * smoothstep(.05, .4, d.y) * (1. - k); }
+      vec3 cc = mix(uHorizon * .55 + uZenith * .3, uSunCol * (.62 + .5 * pow(m, 4.)) + uHorizon * .35, .35 + .65 * lit) * (1. - .55 * smoothstep(.6, 1., uCloud)); c = mix(c, cc, k * .85); hid = k; }
+    return vec4(max(c, 0.), hid); }
+  // Stars and the sun's disc: sharp, so drawn at full size.
+  vec3 skySharp(vec3 d, float hid){ vec3 c = vec3(0.);
+    if (uStars > 0. && d.y > .015) { vec2 g = floor(d.xz / (d.y + .4) * 330.); float st = h2(g); c += uStars * step(.9982, st) * (.4 + 2. * fract(st * 991.)) * smoothstep(.05, .4, d.y) * (1. - hid); }
     c += uDisc * uSunCol * smoothstep(.99955, .99985, dot(d, uSun)) * 45. * (1. - smoothstep(.3, .7, uCloud)); return c; }`;
 
 function noiseTile(N = 256) { // tiling: normal in RG, stones in B, soft blotches in A
@@ -67,9 +71,14 @@ export function buildWorld(c, slug, name, line, brakes, R) {
 
   // ---- sky, and the light it gives
   const su = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uCloud: { value: 0 }, uStars: { value: 0 }, uDisc: { value: 1 }, uT: { value: 0 } };
-  const skyMat = u => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .999999; }', fragmentShader: `varying vec3 vD; ${SKY} void main(){ vec3 d = normalize(vD); gl_FragColor = vec4(max(skyAt(d), 0.), 1.);\n #include <encodings_fragment>\n }` });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 20), skyMat(su)); sky.frustumCulled = false; sky.renderOrder = 9; scene.add(sky); // last, so only the sky you can see is worked out
-  const envScene = new THREE.Scene(), eu = { ...su, uDisc: { value: 0 } }, soil = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: 0x222222 })); soil.rotation.x = -Math.PI / 2; soil.position.y = -6; envScene.add(new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 20), skyMat(eu)), soil);
+  const skyMat = (u, how) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .999999; }', fragmentShader: `varying vec3 vD; ${SKY} ${how === 'big' ? 'uniform sampler2D tSky; uniform vec2 uPix;' : ''} void main(){ vec3 d = normalize(vD); ${{ small: 'gl_FragColor = skyBase(d);', big: 'vec4 q = texture2D(tSky, gl_FragCoord.xy * uPix); gl_FragColor = vec4(q.rgb + skySharp(d, q.a), 1.);', all: 'vec4 q = skyBase(d); gl_FragColor = vec4(q.rgb + skySharp(d, q.a), 1.);' }[how]}\n #include <encodings_fragment>\n }` });
+  // The clouds are soft, so they are drawn at a fraction of the size and stretched. Only the sky you can see is looked up, after everything in front of it.
+  const ball = new THREE.SphereGeometry(4000, 32, 20), bigU = { ...su, tSky: { value: null }, uPix: { value: new THREE.Vector2() } }, sky = new THREE.Mesh(ball, skyMat(bigU, 'big')); sky.frustumCulled = false; sky.renderOrder = 9; scene.add(sky);
+  const dome = new THREE.Mesh(ball, skyMat(su, 'small')), domeScene = new THREE.Scene(); dome.frustumCulled = false; domeScene.add(dome); let small = null;
+  scene.userData.before = (R, cam, w, h, level) => { const a = Math.ceil(w / level.sky), b = Math.ceil(h / level.sky); if (!small || small.width !== a || small.height !== b) { if (small) small.dispose(); small = new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }); bigU.tSky.value = small.texture; }
+    bigU.uPix.value.set(1 / w, 1 / h); dome.position.copy(sky.position); const was = R.shadowMap.enabled; R.shadowMap.enabled = false; R.setRenderTarget(small); R.render(domeScene, cam); R.shadowMap.enabled = was;
+    if (sun.shadow.mapSize.x !== level.shadow) { sun.shadow.mapSize.set(level.shadow, level.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } };
+  const envScene = new THREE.Scene(), eu = { ...su, uDisc: { value: 0 } }, soil = new THREE.Mesh(new THREE.CircleGeometry(900, 32), new THREE.MeshBasicMaterial({ color: 0x222222 })); soil.rotation.x = -Math.PI / 2; soil.position.y = -6; envScene.add(new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 20), skyMat(eu, 'all')), soil);
   const pm = new THREE.PMREMGenerator(R); let env = null; const sunDir = new THREE.Vector3(0, 1, 0);
 
   // ---- the lie of the land
@@ -184,16 +193,16 @@ export function buildWorld(c, slug, name, line, brakes, R) {
     fill.intensity = t.fill * (1 + 0.5 * grey); fill.color.setRGB(...mix3([0.5, 0.6, 0.86], [0.7, 0.75, 0.82], grey)); fill.groundColor.setRGB(0.30, 0.29, 0.24); soil.material.color.setRGB(...(night ? [0.02, 0.022, 0.025] : [0.09, 0.10, 0.06])); if (env) env.dispose(); env = pm.fromScene(envScene, 0, 0.1, 2000); scene.environment = env.texture;
     const on = Math.max(t.lamps || 0, grey > 0.6 && !night ? 0.3 : 0); glow.uLamp.value.setRGB(9 * on, 9.5 * on, 10 * on); nightU.value = night ? 1 : 0; woods.dim.value = night ? 0.22 : 1; glow.uWin.value.setRGB(0.9, 0.675, 0.36).multiplyScalar(t.lamps || 0); glow.uFans.value = (t.lamps || 0) * 0.12; if (sunAtBake !== time) { sunAtBake = time; bake.run(sunDir, night ? lights : null); }
     ridgeM.color.copy(lin('#3f5c3a')).multiplyScalar(night ? 0.05 : 1);
-    look.time = time; look.cloud = cloud; look.exposure = t.exposure * (1 + 0.35 * grey); look.cool = grey * 0.7; rainU.uTint.value.setRGB(...(night ? [0.5, 0.55, 0.65] : [0.62, 0.68, 0.75]));
+    scene.userData.sun = { dir: sunDir, power: night ? 0 : (0.25 + 0.75 * Math.max(0, 1 - el / 0.7)) * (1 - grey) }; look.time = time; look.cloud = cloud; look.exposure = t.exposure * (1 + 0.35 * grey); look.cool = grey * 0.7; rainU.uTint.value.setRGB(...(night ? [0.5, 0.55, 0.65] : [0.62, 0.68, 0.75]));
   }
   light('golden', 0.2, true);
-  const gaze = new THREE.Vector3(); return { scene, sun, ground, over, look, light, wet, woods, bake, baked: U, get env() { return env.texture; },
+  const gaze = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0); return { scene, sun, ground, over, look, light, wet, woods, bake, baked: U, get env() { return env.texture; },
     /** Each frame: shadows follow the action, rain follows the camera. */
     follow(focus, eye, go, day, dt, t, zoom = 1, room = 1, aim = null, wide = 1) {
       woods.follow(eye, zoom, aim && Math.abs(aim.y) < 0.4 ? gaze.copy(aim).setY(0).normalize() : null, wide); if (lawn) lawn.follow(eye, ahead.copy(focus).sub(eye).setY(0).normalize(), room); for (const [m, far] of limits) m.visible = m.geometry.boundingSphere.radius * m.scale.x + far * zoom > v3.copy(m.geometry.boundingSphere.center).applyMatrix4(m.matrix).distanceTo(eye);
-      rot.lookAt(sunDir, v3.set(0, 0, 0), new THREE.Vector3(0, 1, 0)); irot.copy(rot).invert(); const tx = 90 / 2048; v3.copy(focus).applyMatrix4(irot); v3.x = Math.round(v3.x / tx) * tx; v3.y = Math.round(v3.y / tx) * tx; v3.applyMatrix4(rot); sun.target.position.copy(v3); sun.position.copy(v3).addScaledVector(sunDir, 210);
+      rot.lookAt(sunDir, v3.set(0, 0, 0), UP); irot.copy(rot).invert(); const tx = 90 / sun.shadow.mapSize.x; v3.copy(focus).applyMatrix4(irot); v3.x = Math.round(v3.x / tx) * tx; v3.y = Math.round(v3.y / tx) * tx; v3.applyMatrix4(rot); sun.target.position.copy(v3); sun.position.copy(v3).addScaledVector(sunDir, 210);
       sky.position.copy(eye); su.uT.value = t; wet.value += ((day ? day.wet : 0) - wet.value) * Math.min(1, dt * 2); const r = day ? day.rain : 0; rain.visible = r > 0.02; if (rain.visible) { rainU.uT.value = t; rainU.uEye.value.copy(eye); rainU.uGo.value.copy(go); rainU.uA.value = 0.10 + 0.32 * r; } if (wheel.mesh) wheel.mesh.rotation.z += dt * 0.03;
       if (day) light(look.time, Math.max(day.clouds, Math.min(1, day.rain * 1.4 + (day.arrives - day.t < 60 ? 0.85 : 0)))); },
-    dispose() { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const k of ['map', 'alphaMap']) if (o.material[k]) o.material[k].dispose(); o.material.dispose(); } }); for (const m of [shut, bare, green]) m.dispose(); if (env) env.dispose(); pm.dispose(); noise.dispose(); woods.dispose(); if (lawn) lawn.dispose(); bake.dispose(); if (sun.shadow.map) sun.shadow.map.dispose(); },
+    dispose() { scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { for (const k of ['map', 'alphaMap']) if (o.material[k]) o.material[k].dispose(); o.material.dispose(); } }); for (const m of [shut, bare, green]) m.dispose(); if (env) env.dispose(); pm.dispose(); noise.dispose(); woods.dispose(); if (lawn) lawn.dispose(); bake.dispose(); if (sun.shadow.map) sun.shadow.map.dispose(); if (small) small.dispose(); dome.material.dispose(); },
   };
 }

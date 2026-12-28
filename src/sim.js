@@ -71,12 +71,13 @@ export const PERFECT = { gripF: 1, gripR: 1, power: 1, aero: 1, drag: 1, brakes:
 export function stepSim(c, q, input, help, tops, dt = 1 / 60, life = PERFECT) {
   const car = c.car, m = BODY.mass, L = BODY.front + BODY.rear, steps = Math.max(1, Math.round(dt / SIM_DT)), h = dt / steps;
   const px = [BODY.front, BODY.front, -BODY.rear, -BODY.rear], py = [BODY.half, -BODY.half, BODY.half, -BODY.half];
+  const bias = input.bias ?? 0.58; // the share of the braking done by the front wheels
   q.hit = 0; q.abs = q.tc = false;
   // Slow-changing things once per frame.
   const at = locate(c, q.x, q.y, q.s), cosT = Math.cos(q.head - at.head), sinT = Math.sin(q.head - at.head);
   for (let i = 0; i < 4; i++) q.on[i] = surfaceAt(c, at.s + px[i] * cosT - py[i] * sinT, at.n + px[i] * sinT + py[i] * cosT);
   const up = along(c, c.up, at.s), cell = Math.floor((((at.s / c.ds) % c.n) + c.n) % c.n);
-  q.drs = !!c.drs[cell] && input.gas > 0.5 && input.brake < 0.05;
+  q.drs = !!c.drs[cell] && q.flap !== 0 && input.gas > 0.5 && input.brake < 0.05;
   const steer = clamp(input.steer, -1, 1), gas = clamp(input.gas, 0, 1), brake = clamp(input.brake, 0, 1);
   // Gears: automatic unless the driver is shifting.
   const wheelV = Math.max(0, (q.spin[2] + q.spin[3]) / 2 * BODY.radius);
@@ -107,7 +108,7 @@ export function stepSim(c, q, input, help, tops, dt = 1 / 60, life = PERFECT) {
       const ground = SURFACES[q.on[i]], N = q.load[i], feel = f ? life.gripF : life.gripR, uneven = 1 - LOADS * (N / mean - 1), my = car.mu * MUY * WIDE[i] * uneven * ground.grip * feel, mx = car.muX * MUX * WIDE[i] * uneven * ground.grip * feel;
       const slipY = q.lagY[i] / ANGLE[i], slipX = (q.spin[i] * BODY.radius - wx) / den / SLIP, r = Math.hypot(slipX, slipY) || 1e-6, g = grip(r) / r;
       const left = Math.sqrt(Math.max(0.03, 1 - Math.min(1, Math.abs(slipY)) ** 2)), room = BODY.radius * mx * N * left;
-      let stop = most * (f ? 0.29 : 0.21), go = 0;
+      let stop = most * (f ? bias : 1 - bias) / 2, go = 0;
       if (help.abs && stop > room * 0.97) { stop = room * 0.97; if (brake > 0) q.abs = true; }
       if (!f) { go = pull / 2; if (help.tc && go > room * 0.98) { go = room * 0.98; q.tc = true; } go += (q.spin[5 - i] - q.spin[i]) * 90 - (go > 0 ? 0 : coast / 2); }
       // Wheel speed, solved so that stiff tyres can't make it blow up.

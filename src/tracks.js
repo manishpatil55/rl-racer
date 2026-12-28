@@ -6,8 +6,6 @@ import { makeCoach } from './sim.js';
 
 export const DRIVERS = { 1: 'Verstappen', 4: 'Norris', 81: 'Piastri', 16: 'Leclerc', 12: 'Antonelli' };
 export const FULL = { 1: 'Max Verstappen', 4: 'Lando Norris', 81: 'Oscar Piastri', 16: 'Charles Leclerc', 12: 'Kimi Antonelli' };
-export const clockText = t => { const s = Math.max(0, t), m = Math.floor(s / 60 + 1e-9); return `${m}:${(s - m * 60).toFixed(3).padStart(6, '0')}`; };
-export const signed = (t, d = 3) => (t < 0 ? '-' : '+') + Math.abs(t).toFixed(d);
 /** Corner names and roughly where they are; each snaps to the tightest point nearby. */
 const CORNERS = {
   suzuka: [['Turn 1', 690], ['Turn 2', 860], ['Esses', 1214], ['Dunlop', 1740], ['Degner 1', 2269], ['Degner 2', 2424], ['Hairpin', 2888], ['Spoon', 3918], ['130R', 4942], ['Casio Triangle', 5357]],
